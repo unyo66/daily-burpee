@@ -40,6 +40,8 @@ const WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"];
 export default function CalendarScreen({ user }) {
   const [anchor, setAnchor] = useState(() => new Date());
   const [didDays, setDidDays] = useState(() => new Set());
+  const [record, setRecord] = useState({});
+  const [selected, setSelected] = useState();
 
   const cells = useMemo(() => getMonthMatrix(anchor), [anchor]);
   const monthStart = useMemo(() => startOfMonth(anchor), [anchor]);
@@ -50,11 +52,16 @@ export default function CalendarScreen({ user }) {
     const col = collection(db, "users", user.uid, "workouts");
     const snap = await getDocs(query(col));
     const s = new Set();
+    const m = new Map();
     snap.forEach((doc) => {
       const v = doc.data();
-      if (v?.date) s.add(v.date);
+      if (v?.date) {
+        s.add(v.date);
+        m[v.date] = `${v.repsPerSet}x${v.sets}`
+      }
     });
     setDidDays(s);
+    setRecord(m)
   }, [user?.uid]);
 
   useEffect(() => {
@@ -65,6 +72,15 @@ export default function CalendarScreen({ user }) {
   const goNext = () => setAnchor((d) => addMonths(d, 1));
   const goToday = () => setAnchor(new Date());
 
+  const setSelected2 = (key) => {
+    if (key === selected) {
+      setSelected()
+    }
+    else {
+      setSelected(key)
+    }
+  }
+
   const headerLabel = `${monthStart.getFullYear()}년 ${monthStart.getMonth() + 1}월`;
 
   return (
@@ -74,7 +90,7 @@ export default function CalendarScreen({ user }) {
         <div className="flex items-center justify-between mb-3">
           <button
             onClick={goPrev}
-            className="px-3 py-2 rounded-xl border border-gray-200 hover:bg-gray-50 active:scale-95 transition"
+            className="px-3 py-2 rounded-xl border border-gray-200 active:scale-95 transition"
             aria-label="이전 달"
           >
             ◀
@@ -82,7 +98,7 @@ export default function CalendarScreen({ user }) {
           <div className="text-lg font-semibold select-none">{headerLabel}</div>
           <button
             onClick={goNext}
-            className="px-3 py-2 rounded-xl border border-gray-200 hover:bg-gray-50 active:scale-95 transition"
+            className="px-3 py-2 rounded-xl border border-gray-200 active:scale-95 transition"
             aria-label="다음 달"
           >
             ▶
@@ -93,9 +109,9 @@ export default function CalendarScreen({ user }) {
         <div className="flex justify-center mb-2">
           <button
             onClick={goToday}
-            className="text-xs px-2 py-1 rounded-full border border-gray-200 hover:bg-gray-50"
+            className="text-xs px-2 py-1 rounded-full border border-gray-200 active:scale-95"
           >
-            오늘로 이동
+            이번 달로
           </button>
         </div>
 
@@ -118,11 +134,12 @@ export default function CalendarScreen({ user }) {
             return (
               <div
                 key={`${monthKey}-${key}`}
-                className={`aspect-square rounded-2xl border relative flex items-center justify-center transition
+                className={`aspect-square rounded-2xl border relative flex items-center justify-center transition active:scale-95 
                   ${isToday ? "border-black" : "border-gray-200"}
                   ${inThisMonth ? "bg-white" : "bg-gray-50"}
                 `}
                 title={key}
+                onClick={() => setSelected2(key)}
               >
                 <div
                   className={`text-xs ${inThisMonth ? "text-gray-900" : "text-gray-400"}`}
@@ -131,9 +148,17 @@ export default function CalendarScreen({ user }) {
                 </div>
                 {did && (
                   <span
-                    title="운동 완료"
-                    className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-emerald-700"
+                    title="workout-pin"
+                    className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-emerald-700 z-10"
                   />
+                )}
+                {key === selected && (
+                  <span
+                    title="workout-record"
+                    className="absolute rounded-2xl bg-white z-5 text-xs font-bold"
+                  >
+                    {record[key]}
+                  </span>
                 )}
               </div>
             );
